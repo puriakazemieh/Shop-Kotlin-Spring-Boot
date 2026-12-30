@@ -36,6 +36,9 @@ interface LessonRepository : JpaRepository<LessonEntity, Long>
 
 @Repository
 interface EnrollmentRepository : JpaRepository<EnrollmentEntity, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    fun findLockedByUserIdAndCourseId(userId: Long, courseId: Long): EnrollmentEntity?
+
     fun findByUserIdAndCourseId(userId: Long, courseId: Long): EnrollmentEntity?
     fun existsByUserIdAndCourseId(userId: Long, courseId: Long): Boolean
     fun findAllByUserIdOrderByEnrolledAtDesc(userId: Long): List<EnrollmentEntity>

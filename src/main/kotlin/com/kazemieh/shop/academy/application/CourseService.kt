@@ -151,13 +151,16 @@ class CourseService(
         val lesson = lessonRepository.findById(lessonId)
             .orElseThrow { NotFoundException("Lesson not found", ErrorCodes.LESSON_NOT_FOUND) }
         val courseId = lesson.section.course.id
-        if (!enrollmentRepository.existsByUserIdAndCourseId(userId, courseId)) {
+        // The enrollment exists even before the first progress row. Lock it before reading progress.
+        if (enrollmentRepository.findLockedByUserIdAndCourseId(userId, courseId) == null) {
             throw ForbiddenException("Not enrolled in this course", ErrorCodes.NOT_ENROLLED)
         }
         val progress = progressRepository.findByUserIdAndLessonId(userId, lessonId)
             ?: LessonProgressEntity(userId = userId, lessonId = lessonId, courseId = courseId)
-        req.completed?.let { progress.completed = it }
-        req.lastPositionSeconds?.let { progress.lastPositionSeconds = it.coerceAtLeast(0) }
+        if (req.completed == true) progress.completed = true
+        req.lastPositionSeconds?.let {
+            progress.lastPositionSeconds = maxOf(0, progress.lastPositionSeconds, it)
+        }
         progressRepository.save(progress)
         return getProgress(userId, courseId)
     }
