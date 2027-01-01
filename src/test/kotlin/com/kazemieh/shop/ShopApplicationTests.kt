@@ -9,6 +9,8 @@ import com.kazemieh.shop.identity.persistence.UserRepository
 import com.kazemieh.shop.identity.persistence.entity.UserEntity
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.flywaydb.core.Flyway
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -34,7 +36,11 @@ class ShopApplicationTests {
     }
 
     @Test
-    fun contextLoads() {
+    fun contextLoads(@Autowired flyway: Flyway) {
+        val migrations = flyway.info()
+        val applied = migrations.applied().mapNotNull { it.version?.version }
+        assertTrue(applied.containsAll(listOf("1", "2")), "Expected schema and refresh-token migrations")
+        assertTrue(migrations.pending().isEmpty(), "No migration should remain pending after startup")
     }
 
     @Test
