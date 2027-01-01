@@ -74,6 +74,15 @@ class ClinicMessagePageHttpTest {
             "select id from clinic_messages where therapist_id = ? and user_id = ? order by id desc",
             Long::class.java, therapistId, owner.id
         )
+        val statusPath = "$therapistId/messaging-status"
+        assertThat(request(statusPath).statusCode()).isEqualTo(401)
+        val status = request(statusPath, ownerToken)
+        assertThat(status.statusCode()).isEqualTo(200)
+        val statusBody = json.readTree(status.body())
+        assertThat(statusBody.path("messagePageSchemaVersion").asInt()).isEqualTo(1)
+        assertThat(statusBody.path("active").asBoolean()).isFalse()
+        assertThat(statusBody.path("freeMessagesRemaining").asInt()).isZero()
+
         val path = "$therapistId/messages/page"
         assertThat(request(path).statusCode()).isEqualTo(401)
         assertThat(request("$path?limit=101", ownerToken).statusCode()).isEqualTo(400)

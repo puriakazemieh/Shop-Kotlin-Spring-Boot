@@ -344,7 +344,8 @@ data class TherapistMatchResultResponse(
 data class MessagingPlanStatusResponse(
     val therapistId: Long,
     val active: Boolean,
-    val freeMessagesRemaining: Int
+    val freeMessagesRemaining: Int,
+    val messagePageSchemaVersion: Int = 1,
 )
 
 // ---------- بسته‌ی مشاوره‌ی سازمانی (Phase Y) ----------
