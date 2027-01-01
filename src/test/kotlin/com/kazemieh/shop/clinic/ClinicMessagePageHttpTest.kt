@@ -5,6 +5,7 @@ import com.kazemieh.shop.identity.domain.UserRole
 import com.kazemieh.shop.identity.persistence.UserRepository
 import com.kazemieh.shop.identity.persistence.entity.UserEntity
 import com.kazemieh.shop.payment.application.TransactionCleanupService
+import com.kazemieh.shop.shared.error.ErrorCodes
 import com.kazemieh.shop.shared.security.jwt.JwtService
 import org.assertj.core.api.Assertions.assertThat
 import org.flywaydb.core.Flyway
@@ -59,6 +60,28 @@ class ClinicMessagePageHttpTest {
                from generate_series(1, ?)""",
             user, therapist, count
         )
+    }
+
+    @Test
+    fun `error JSON carries numeric HTTP status and stable error code`() {
+        val patient = users.save(UserEntity(email = "error-contract@example.invalid", passwordHash = "synthetic"))
+        val token = jwt.generateAccessToken(patient.id, requireNotNull(patient.email), patient.role.name)
+        val protectedPath = "$therapistId/messages/page"
+        val adminPath = "$therapistId/patients/${patient.id}/messages/page"
+
+        assertError(request(protectedPath), 401, ErrorCodes.INVALID_CREDENTIALS)
+        assertError(request(adminPath, token, admin = true), 403, ErrorCodes.ACCESS_DENIED)
+        assertError(request("$protectedPath?cursor=bad", token), 400, ErrorCodes.INVALID_INPUT)
+    }
+
+    private fun assertError(response: HttpResponse<String>, status: Int, errorCode: String) {
+        assertThat(response.statusCode()).isEqualTo(status)
+        val payload = json.readTree(response.body())
+        val statusNode = payload.path("status")
+        assertThat(statusNode.isIntegralNumber).isTrue()
+        assertThat(statusNode.intValue()).isEqualTo(status)
+        assertThat(payload.path("code").intValue()).isEqualTo(status)
+        assertThat(payload.path("errorCode").asText()).isEqualTo(errorCode)
     }
 
     @Test

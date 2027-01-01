@@ -16,7 +16,7 @@ class RestAccessDeniedHandler(private val om: ObjectMapper) : AccessDeniedHandle
         res.status = HttpStatus.FORBIDDEN.value()
         res.contentType = "application/json"
         val body = ApiError(
-            status = HttpStatus.FORBIDDEN,
+            status = res.status,
             message = "Access denied",
             errorCode = ErrorCodes.ACCESS_DENIED,
             path = req.requestURI

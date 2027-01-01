@@ -22,7 +22,7 @@ class GlobalExceptionHandler {
         request: HttpServletRequest
     ): ResponseEntity<ApiError> {
         val body = ApiError(
-            status = status,
+            status = status.value(),
             message = message,
             errorCode = errorCode,
             path = request.requestURI

@@ -16,7 +16,7 @@ class RestAuthEntryPoint(private val om: ObjectMapper) : AuthenticationEntryPoin
         res.status = HttpStatus.UNAUTHORIZED.value()
         res.contentType = "application/json"
         val body = ApiError(
-            status = HttpStatus.UNAUTHORIZED,
+            status = res.status,
             message = "Unauthorized",
             errorCode = ErrorCodes.INVALID_CREDENTIALS,
             path = req.requestURI

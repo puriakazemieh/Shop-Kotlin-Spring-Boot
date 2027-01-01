@@ -1677,27 +1677,28 @@ components:
         status:
           type: string
           enum: [PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELED]
-      ApiError:
-        type: object
-        properties:
-          message:
-            type: string
-            nullable: true
-          status:
-            type: string
-            description: HTTP status name (e.g. UNAUTHORIZED)
-          code:
-            type: integer
-            description: HTTP status code (e.g. 401)
-          errorCode:
-            type: string
-            nullable: true
-          path:
-            type: string
-            nullable: true
-          timestamp:
-            type: string
-            format: date-time
+
+    ApiError:
+      type: object
+      properties:
+        message:
+          type: string
+          nullable: true
+        status:
+          type: integer
+          description: HTTP status code (e.g. 401)
+        code:
+          type: integer
+          description: HTTP status code (e.g. 401)
+        errorCode:
+          type: string
+          nullable: true
+        path:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
 
     AddCartItemRequest:
       type: object
