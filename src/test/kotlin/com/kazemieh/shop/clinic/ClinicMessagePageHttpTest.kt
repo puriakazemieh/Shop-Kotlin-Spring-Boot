@@ -1,6 +1,7 @@
 package com.kazemieh.shop.clinic
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.kazemieh.shop.identity.domain.UserRole
 import com.kazemieh.shop.identity.persistence.UserRepository
 import com.kazemieh.shop.identity.persistence.entity.UserEntity
 import com.kazemieh.shop.payment.application.TransactionCleanupService
@@ -44,8 +45,9 @@ class ClinicMessagePageHttpTest {
     private val json = ObjectMapper()
     private val therapistId = 987L
 
-    private fun request(path: String, token: String? = null): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/clinic/therapists/$path"))
+    private fun request(path: String, token: String? = null, admin: Boolean = false): HttpResponse<String> {
+        val scope = if (admin) "admin" else "clinic"
+        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/api/$scope/therapists/$path"))
         if (token != null) request.header("Authorization", "Bearer $token")
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString())
     }
@@ -125,6 +127,52 @@ class ClinicMessagePageHttpTest {
         )
         assertThat(plan.joinToString("\n")).contains("idx_clinic_messages_thread_page")
         plan.forEach(::println)
+    }
+
+    @Test
+    fun `admin thread traverses thirty thousand messages while customer is denied`() {
+        val admin = users.save(UserEntity(email = "clinic-page-admin@example.invalid", passwordHash = "synthetic", role = UserRole.ADMIN))
+        val patient = users.save(UserEntity(email = "clinic-admin-patient@example.invalid", passwordHash = "synthetic"))
+        val adminToken = jwt.generateAccessToken(admin.id, requireNotNull(admin.email), admin.role.name)
+        val patientToken = jwt.generateAccessToken(patient.id, requireNotNull(patient.email), patient.role.name)
+        val provider = therapistId + 3
+        insert(patient.id, provider, 30_000)
+        insert(patient.id, provider + 1, 1)
+        jdbc.execute("analyze clinic_messages")
+        val path = "$provider/patients/${patient.id}/messages/page"
+        val allowed = request("$path?limit=100", adminToken, admin = true)
+        assertThat(allowed.statusCode()).isEqualTo(200)
+        assertThat(request(path, patientToken, admin = true).statusCode()).isEqualTo(403)
+        assertThat(request(path, admin = true).statusCode()).isEqualTo(401)
+        val first = json.readTree(allowed.body())
+        val scopeChangingCursor = first.path("nextCursor").asText()
+        assertThat(request("${provider + 1}/patients/${patient.id}/messages/page?cursor=$scopeChangingCursor", adminToken, admin = true).statusCode())
+            .isEqualTo(400)
+        assertThat(request("$provider/patients/${admin.id}/messages/page?cursor=$scopeChangingCursor", adminToken, admin = true).statusCode())
+            .isEqualTo(400)
+        val expected = jdbc.queryForList(
+            "select id from clinic_messages where therapist_id = ? and user_id = ? order by id desc",
+            Long::class.java, provider, patient.id
+        )
+        val actual = mutableListOf<Long>()
+        var response = allowed
+        repeat(300) { index ->
+            assertThat(response.statusCode()).isEqualTo(200)
+            assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store")
+            val payload = json.readTree(response.body())
+            val ids = payload.path("items").map { it.path("id").asLong() }
+            assertThat(ids).hasSize(100).isSorted()
+            actual.addAll(ids.asReversed())
+            val next = payload.path("nextCursor")
+            if (index < 299) {
+                assertThat(next.isTextual).isTrue()
+                response = request("$path?limit=100&cursor=${next.asText()}", adminToken, admin = true)
+            } else {
+                assertThat(next.isNull).isTrue()
+            }
+        }
+        assertThat(actual).isEqualTo(expected)
+        println("300 authenticated administration HTTP pages, 30000 unique expected IDs")
     }
 
     @Test

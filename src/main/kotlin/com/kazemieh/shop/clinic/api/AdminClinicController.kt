@@ -7,7 +7,9 @@ import com.kazemieh.shop.clinic.application.ClinicMessageService
 import com.kazemieh.shop.clinic.application.JournalService
 import com.kazemieh.shop.clinic.application.TherapistMatchService
 import com.kazemieh.shop.shared.security.UserPrincipal
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
@@ -98,6 +100,16 @@ class AdminClinicController(
     @GetMapping("/{therapistId}/patients/{userId}/messages")
     fun listMessages(@PathVariable therapistId: Long, @PathVariable userId: Long): List<ClinicMessageResponse> =
         messageService.listThread(therapistId, userId)
+
+    @GetMapping("/{therapistId}/patients/{userId}/messages/page")
+    fun listMessagePage(
+        @PathVariable therapistId: Long,
+        @PathVariable userId: Long,
+        @RequestParam(required = false) limit: String?,
+        @RequestParam(required = false) cursor: String?,
+    ): ResponseEntity<ClinicMessagePageResponse> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+            .body(messageService.listThreadPage(therapistId, userId, limit ?: "50", cursor))
 
     @PostMapping("/{therapistId}/patients/{userId}/messages")
     fun sendMessage(
