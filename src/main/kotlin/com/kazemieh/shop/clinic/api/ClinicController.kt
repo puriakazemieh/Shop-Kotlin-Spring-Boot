@@ -9,7 +9,9 @@ import com.kazemieh.shop.clinic.application.MoodCheckInService
 import com.kazemieh.shop.clinic.application.TherapistMatchService
 import com.kazemieh.shop.clinic.application.TherapistSwitchService
 import com.kazemieh.shop.shared.security.UserPrincipal
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
 
@@ -76,6 +78,16 @@ class ClinicController(
     @GetMapping("/therapists/{therapistId}/messages")
     fun listMessages(@AuthenticationPrincipal principal: UserPrincipal, @PathVariable therapistId: Long): List<ClinicMessageResponse> =
         messageService.listThread(therapistId, principal.id)
+
+    @GetMapping("/therapists/{therapistId}/messages/page")
+    fun listMessagePage(
+        @AuthenticationPrincipal principal: UserPrincipal,
+        @PathVariable therapistId: Long,
+        @RequestParam(required = false) limit: String?,
+        @RequestParam(required = false) cursor: String?,
+    ): ResponseEntity<ClinicMessagePageResponse> =
+        ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+            .body(messageService.listThreadPage(therapistId, principal.id, limit ?: "50", cursor))
 
     @PostMapping("/therapists/{therapistId}/messages")
     fun sendMessage(

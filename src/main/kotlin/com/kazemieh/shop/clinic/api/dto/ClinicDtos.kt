@@ -273,6 +273,12 @@ data class SendMessageRequest(
     val body: String
 )
 
+data class ClinicMessagePageResponse(
+    val items: List<ClinicMessageResponse>,
+    val nextCursor: String?,
+    val schemaVersion: Int = 1,
+)
+
 data class ClinicMessageResponse(
     val id: Long,
     val senderType: String,

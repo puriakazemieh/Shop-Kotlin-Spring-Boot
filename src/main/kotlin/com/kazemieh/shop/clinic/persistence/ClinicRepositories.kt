@@ -98,6 +98,25 @@ interface TherapistSwitchRequestRepository : JpaRepository<TherapistSwitchReques
 
 @Repository
 interface ClinicMessageRepository : JpaRepository<ClinicMessageEntity, Long> {
+    fun findByIdAndTherapistIdAndUserId(id: Long, therapistId: Long, userId: Long): ClinicMessageEntity?
+
+    @Query(
+        nativeQuery = true,
+        value = """select * from clinic_messages where therapist_id = :therapistId and user_id = :userId
+            order by created_at desc, id desc limit :fetchSize"""
+    )
+    fun latestPage(therapistId: Long, userId: Long, fetchSize: Int): List<ClinicMessageEntity>
+
+    @Query(
+        nativeQuery = true,
+        value = """select * from clinic_messages where therapist_id = :therapistId and user_id = :userId
+            and (created_at, id) < (:beforeTime, :beforeId)
+            order by created_at desc, id desc limit :fetchSize"""
+    )
+    fun olderPage(
+        therapistId: Long, userId: Long, beforeTime: OffsetDateTime, beforeId: Long, fetchSize: Int
+    ): List<ClinicMessageEntity>
+
     fun findAllByTherapistIdAndUserIdOrderByCreatedAtAsc(therapistId: Long, userId: Long): List<ClinicMessageEntity>
     fun countByTherapistIdAndUserIdAndSenderType(therapistId: Long, userId: Long, senderType: com.kazemieh.shop.clinic.persistence.entity.MessageSenderType): Long
 }
